@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+
+jobs:
+  build-test-package:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: 'maven'
+
+      - name: Build & unit tests
+        working-directory: api
+        run: mvn -B clean verify
+
+      - name: Build Docker image (local only)
+        uses: docker/build-push-action@v6
+        with:
+          context: ./api
+          load: true
+          tags: seatkeeper/api:ci
+
+      - name: Save image as tar (for easy download/run)
+        run: docker save seatkeeper/api:ci -o seatkeeper-api-image.tar
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: seatkeeper-build
+          path: |
+            api/target/*.jar
+            seatkeeper-api-image.tar
